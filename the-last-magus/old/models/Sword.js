@@ -13,6 +13,7 @@ function band(root,z,r,d,c){
  const o=ornament(root,new T.CylinderGeometry(r,r,d,12),c,z)
  o.rotation.x=PI/2;return o
 }
+belt.scale.setScalar(.5);sabre.scale.setScalar(.5)
 const brass=0xb48a49,patina=0x59432e
 // Mirrored profiles with darker central facets and a brushed silver bevel.
 function profile(root,rows,colors,metal){
@@ -65,7 +66,7 @@ for(const sign of [-1,1]){
 }
 const boss=ornament(sabre,new T.OctahedronGeometry(.045),brass,-.114)
 boss.scale.set(1.15,.78,.85)
-const steel=profile(sabre,[[-.126,.034,.009],[-.205,.034,.009],[-.748,.025,.007],[-.91,.017,.005],[-1.025,0,0]],[0xf7fbff,0xaab8c2,0x616d79],.46)
+const steel=profile(sabre,[[-.126,.034,.009],[-.205,.034,.009],[-.748,.025,.007],[-.965,.026,.007],[-1.005,.019,.005],[-1.02,.009,.003],[-1.025,0,0]],[0xf7fbff,0xaab8c2,0x616d79],.46)
 steel.material.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
  vec3 reflection=reflect(-normalize(vViewPosition),normal);
