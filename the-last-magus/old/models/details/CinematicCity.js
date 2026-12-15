@@ -1,6 +1,7 @@
 function cinematicCity(T,scene,cam,layout){
  let seed=812;const r=()=>((seed=seed*16807%2147483647)/2147483647), batches=new Map(), dummy=new T.Object3D();
- const cube=highPolyBlock(T,4,.065,.008), roof=new T.CylinderGeometry(0,1,1,4,1), stone=highPolyBlock(T,5,.12,.025);
+ const ultra=new URLSearchParams(location.search).get("quality")==="ultra";
+ const cube=ultra?highPolyBlock(T,4,.065,.008):new T.BoxGeometry(1,1,1), roof=new T.CylinderGeometry(0,1,1,4,1), stone=ultra?highPolyBlock(T,5,.12,.025):new T.BoxGeometry(1,1,1);
  function put(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){const key=g.uuid+c; if(!batches.has(key))batches.set(key,{g,c,a:[]});dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();batches.get(key).a.push(dummy.matrix.clone());}
  const occupied=[...layout.route,...layout.extras,...layout.planks];
  for(let x=-58;x<=64;x+=8)for(let z=-83;z<=22;z+=9){
@@ -23,9 +24,9 @@ function cinematicCity(T,scene,cam,layout){
  for(const a of [-1,1])for(const b of [-1,1])for(let j=0;j<h/.65;j++)put(cube,0xa49b88,x+a*w/2,y-j*.65-.32,z+b*d/2,.45,.59,.45);
  put(cube,0x77766b,x+w*.28,y+rh*.6,z+d*.25,.55,2,.55);
  }
- for(const {g,c,a} of batches.values()){const m=new T.InstancedMesh(g,new T.MeshStandardMaterial({color:c,roughness:.92}),a.length);a.forEach((v,i)=>m.setMatrixAt(i,v));m.receiveShadow=true;scene.add(m);}
+ for(const {g,c,a} of batches.values()){const m=new T.InstancedMesh(g,new T.MeshStandardMaterial({color:c,roughness:.92}),a.length);a.forEach((v,i)=>m.setMatrixAt(i,v));m.receiveShadow=ultra;scene.add(m);}
  const cv=document.createElement('canvas');cv.width=cv.height=128;const ctx=cv.getContext('2d'),gr=ctx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,.65)');gr.addColorStop(.4,'rgba(255,255,255,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);const tex=new T.CanvasTexture(cv);
- const clouds=Array.from({length:48},()=>{const o=new T.Sprite(new T.SpriteMaterial({map:tex,color:0xcbd1ce,transparent:true,opacity:.13,depthWrite:false}));scene.add(o);return {o,x:(r()-.5)*140,y:r()*24,z:-r()*100,s:9+r()*20};});
- const n=1800,positions=new Float32Array(n*3),base=Array.from({length:n},()=>[r()*60,r()*30,r()*60]);const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(positions,3));const dust=new T.Points(geo,new T.PointsMaterial({map:tex,color:0xffe6bb,size:.075,transparent:true,opacity:.55,depthWrite:false}));dust.frustumCulled=false;scene.add(dust);
+ const clouds=Array.from({length:ultra?48:18},()=>{const o=new T.Sprite(new T.SpriteMaterial({map:tex,color:0xcbd1ce,transparent:true,opacity:.13,depthWrite:false}));scene.add(o);return {o,x:(r()-.5)*140,y:r()*24,z:-r()*100,s:9+r()*20};});
+ const n=ultra?1800:450,positions=new Float32Array(n*3),base=Array.from({length:n},()=>[r()*60,r()*30,r()*60]);const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(positions,3));const dust=new T.Points(geo,new T.PointsMaterial({map:tex,color:0xffe6bb,size:.075,transparent:true,opacity:.55,depthWrite:false}));dust.frustumCulled=false;scene.add(dust);
  return t=>{for(const a of clouds){a.o.position.set(a.x+Math.sin(t*.07+a.z)*7,a.y+Math.sin(t*.11+a.x)*1.5,a.z);a.o.scale.set(a.s,a.s*.48,1);}for(let i=0;i<n;i++){const b=base[i];positions[i*3]=cam.position.x+((b[0]+t*.7)%60)-30;positions[i*3+1]=cam.position.y+((b[1]+t*.09)%30)-15;positions[i*3+2]=cam.position.z+((b[2]+t*.23)%60)-30;}geo.attributes.position.needsUpdate=true;};
 }

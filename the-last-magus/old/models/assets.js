@@ -4,10 +4,10 @@ function parseProp(buffer,T){
  const v=new DataView(buffer),len=v.getUint32(12,true),offset=28+len
  const gltf=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,len)))
  function attr(id){
-  const a=gltf.accessors[id],b=gltf.bufferViews[a.bufferView],n=a.type==='VEC3'?3:1
+  const a=gltf.accessors[id],b=gltf.bufferViews[a.bufferView],n=a.type==='VEC4'?4:a.type==='VEC3'?3:1
   const C={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType]
   if(!C||b.byteStride&&b.byteStride!==C.BYTES_PER_ELEMENT*n)throw Error('Unsupported accessor')
-  return new T.BufferAttribute(new C(buffer,offset+(b.byteOffset||0)+(a.byteOffset||0),n*a.count),n)
+  return new T.BufferAttribute(new C(buffer,offset+(b.byteOffset||0)+(a.byteOffset||0),n*a.count),n,!!a.normalized)
  }
  const root=new T.Group()
  function add(id,base){
