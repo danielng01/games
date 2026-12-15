@@ -52,8 +52,7 @@ shell(body,[[.31,.91],[.297,.97],[.27,1.05]],leather,.8)
  }else{oval(joint,leather,0,-.358,-.049,.101,.078,.164);oval(joint,metal,0,0,-.085,.095,.105,.052)}
  }
  let hand=limbs[3].userData.joint
- oval(hand,leather,0,-.35,0,.034,.036,.244);oval(hand,gold,0,-.35,-.17,.169,.028,.035)
- let blade=cone(0,-.35,-.71,.057,1.1,enemy?'#ff8650':ice,hand,6,.003);blade.rotation.x=-PI/2
+ buildGuardSword({hand,leather,gold,oval,cone,enemy,ice,PI})
  let base=verts.array.slice()
  if(!enemy){
  for(let j=0;j<27;j++){let a=j*.152-1.98

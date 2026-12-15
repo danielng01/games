@@ -25,9 +25,11 @@ function parseProp(buffer,T){
    if(p.indices!=null)geo.setIndex(attr(p.indices))
    if(p.attributes.NORMAL!=null)geo.setAttribute('normal',attr(p.attributes.NORMAL))
    else geo.computeVertexNormals()
+   if(p.attributes.COLOR_0!=null)geo.setAttribute("color",attr(p.attributes.COLOR_0))
    geo.applyMatrix4(matrix)
    const c=gltf.materials?.[p.material]?.pbrMetallicRoughness?.baseColorFactor||[1,1,1]
-   root.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:new T.Color().fromArray(c)})))
+   const mat=gltf.materials?.[p.material]||{},pb=mat.pbrMetallicRoughness||{}
+   root.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:new T.Color().fromArray(c),vertexColors:!!geo.attributes.color,metalness:pb.metallicFactor??0,roughness:pb.roughnessFactor??1,side:mat.doubleSided?T.DoubleSide:T.FrontSide,emissive:new T.Color().fromArray(mat.emissiveFactor||[0,0,0])})))
   }
   for(const child of node.children||[])add(child,matrix)
  }
@@ -36,7 +38,7 @@ function parseProp(buffer,T){
  return root
 }
 async function loadProps(){
- await Promise.all(['Seal','Rotor','Relic'].map(async name=>{
+ await Promise.all(['Seal','Rotor','Relic','Sword','Scabbard'].map(async name=>{
   try{assets[name]=parseProp(await (await fetch('../models/'+name+'.glb')).arrayBuffer(),THREE)}
   catch(e){console.warn(name,e)}
  }))
