@@ -1,1 +1,5 @@
-python -m http.server 80
+@echo off
+cd /d "%~dp0"
+start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:80"
+php -S localhost:80 router.php
+pause

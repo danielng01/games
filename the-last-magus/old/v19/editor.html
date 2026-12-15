@@ -1,0 +1,156 @@
+<!doctype html><html lang="bg"><meta charset="utf-8"><title>Magus · Редактор</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#dde6e7;font:14px system-ui;display:grid;grid-template:62px 1fr / 210px 1fr 264px;height:100vh;min-width:950px}
+header,aside{background:#121f28;padding:16px;border:1px solid #253742;overflow:auto}
+header{grid-column:1/-1;display:flex;align-items:center;gap:8px;overflow:visible}
+strong{font: bold 21px Georgia;letter-spacing:3px;color:#edc482;margin-right:auto}
+button,input,select{font:inherit;background:#203440;color:inherit;border:1px solid #354c58;border-radius:6px;padding:8px;min-width:0}
+button,select{cursor:pointer}button:hover,button.on{color:#ffd69a;border-color:#dfa863;background:#3a332a}
+button.primary{background:#efc383;color:#171f26;font-weight:700}
+aside button,select{width:100%;margin-bottom:6px;text-align:left}
+h3{font-size:11px;letter-spacing:1.6px;color:#97acb7;text-transform:uppercase;margin:8px 0 14px}
+main{position:relative;overflow:hidden;background:radial-gradient(#172932,#091118)}
+svg,iframe{width:100%;height:100%;border:none;touch-action:none}
+rect[data-i]{cursor:grab}text{pointer-events:none}
+#tip{position:absolute;bottom:10px;left:12px;background:#0e1922dc;padding:8px;border-radius:6px;pointer-events:none}
+small,p,#tip{font-size:12px;line-height:1.6;color:#9eb6be}
+#fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=number]{display:block;width:100%;margin-top:5px}
+label{display:block;color:#cad9df;margin:5px 0}input{accent-color:#edc482}
+hr{border:0;border-top:1px solid #30414a;margin:18px 0}
+#list button{border-color:transparent;background:transparent;font-size:13px;margin:0}
+#list button.on{background:#3a332a}#list button:hover{background:#223643}
+#list span{float:right;color:#7fdcd1}#status{color:#80d2bb}
+</style>
+<header><strong>◇ MAGUS</strong><small id="status"></small><button id="undo">↶</button><button id="redo">↷</button>
+<button onclick="mode(0)">План</button><button onclick="mode(1)">3D редактор</button><button onclick="mode(2)">▶ Тест</button>
+<button onclick="document.querySelector('#file').click()">Отвори</button><input hidden type=file id=file accept=".json"><button class=primary id=save>↓ level.json</button></header>
+<aside><h3>Подредба</h3><select id=zone></select><div id=list></div></aside>
+<main><svg id=map viewBox="-50 -72 110 94"></svg><iframe hidden id=game></iframe><div id=tip></div></main>
+<aside><h3>Свойства</h3><h2 id=nameplate></h2><select id=tool><option value=move>✥ Преместване</option><option value=y>↕ Височина · Shift</option><option value=size>⤢ Размер · Alt</option></select><div id=fields></div><div id=features></div>
+<hr><button id=focusBtn>◎ Фокус</button><button id=copy>＋ Копие като платформа</button><button id=wood>＋ Дървен мост</button><button id=del>Премахни</button>
+<hr><label>Стъпка <select id=snap><option>0.1</option><option selected>0.5</option><option>1</option></select></label>
+<p>✦ Печат　 ◆ Реликва<br>⚑ Страж　 × Капан　 ↔ Подвижна<br>↑ Вятър　 ═ Преход</p>
+<button id=reset>Върни оригинала</button><p>Черновата остава в браузъра. За постоянна промяна замени level.json в папката на играта.</p></aside>
+<script>
+const $=id=>document.getElementById(id), mapEl=$('map'),frame=$('game'),zone=$('zone'),key='magus.layout.18'
+let L,base,id=1,view=0,past=[],future=[],drag,box=[-50,-72,110,94]
+const rows=()=>[...L.route,...L.extras,...L.planks],end=()=>35+L.extras.length
+const floor=i=>[5,9,15,22,28,34].findIndex(n=>i<=n)
+const groupOf=i=>floor(i<35?i:i<end()?L.extraFrom[i-35]:1)
+const tags={shrines:'✦',gusts:'↑',sentries:'⚑',blades:'×',sliders:'↔',ramps:'═'}
+const signs=i=>i>=35?(L.hidden.includes(i-35)?'◆':''):Object.keys(tags).filter(k=>L[k].includes(i)).map(k=>tags[k]).join('')
+const title=i=>i<35?['Старт',...Array(33).fill('Плоча'),'Портал'][i]+' '+i:i<end()?'Балкон '+(i-35):'Мост '+(i-end())
+function valid(o){
+ const ids=(a,n)=>Array.isArray(a)&&a.every(i=>Number.isInteger(i)&&i>=0&&i<n)&&new Set(a).size===a.length
+ return o.version===18&&o.route.length===35&&o.levels.length===6&&o.levels.every(t=>typeof t==='string')&&
+ [o.route,o.extras,o.planks].every(a=>Array.isArray(a)&&a.length<500&&a.every(r=>Array.isArray(r)&&r.length===5&&r.every(x=>Number.isFinite(x)&&Math.abs(x)<=300)&&r[2]>=1&&r[3]>=1&&r[4]>=-5))&&
+ Object.keys(tags).every(k=>ids(o[k],k==='ramps'?34:35))&&o.shrines.length===6&&o.gusts.length===3&&o.gusts.every(i=>i<34&&o.shrines.includes(i))&&ids(o.hidden,o.extras.length)&&o.extraFrom.length===o.extras.length&&o.extraFrom.every(i=>Number.isInteger(i)&&i>=0&&i<35)
+}
+function remember(){past.push([structuredClone(L),id]);if(past.length>80)past.shift();future=[]}
+function commit(){
+ window.currentLevel=L
+ try{localStorage.setItem(key,JSON.stringify(L));$('status').textContent='✓ Чернова'}catch{$('status').textContent='Изтегли JSON'}
+ if(view)mode(view===1?1:0);render()
+}
+function restore(a,b){if(!a.length)return;b.push([L,id]);[L,id]=a.pop();zone.value='';commit()}
+$('undo').onclick=()=>restore(past,future);$('redo').onclick=()=>restore(future,past)
+function mode(m){
+ if(view===1&&frame.contentWindow.cameraState)editor3D.camera=frame.contentWindow.cameraState()
+ view=m;mapEl.style.display=m?'none':'block';frame.hidden=!m
+ frame.src=m?'index.html'+(m===1?'?preview':''):'about:blank'
+ $('tip').textContent=['Влачи обект • Колело за мащаб • Влачи фона за преместване','Влачи плоча • Shift височина • Alt размер • Десен бутон орбита • Колело мащаб','Натисни ИГРАЙ • Esc освобождава мишката'][m]
+}
+function select(i){id=i;render();if(view===1)focusItem()}
+function focusItem(){
+ let [x,s,w,d]=rows()[id]
+ if(view===1)return frame.contentWindow.focusStage?.(rows()[id])
+ box=[x-24,-s-21,48,42];paint()
+}
+$('focusBtn').onclick=focusItem
+function render(){
+ let z=zone.value;zone.replaceChildren(new Option('Всички етажи',''),...L.levels.map((t,i)=>new Option((i+1)+' · '+t,i)));zone.value=z
+ $('list').replaceChildren()
+ rows().forEach((a,i)=>{
+ if(z!==''&&groupOf(i)!=z)return
+ let b=document.createElement('button');b.innerHTML='<span>'+signs(i)+'</span>'+title(i);b.className=i===id?'on':'';b.onclick=()=>select(i);$('list').append(b)
+ })
+ $('nameplate').textContent=title(id)+' '+signs(id)
+ $('fields').replaceChildren()
+ let a=rows()[id]
+ ;['X','S (−Z)','Ширина','Дълбочина','Височина Y'].forEach((t,j)=>{
+ let l=document.createElement('label');l.textContent=t;let inp=document.createElement('input');inp.type='number';inp.step=.1;inp.value=a[j];inp.disabled=[0,34].includes(id)&&[0,1,4].includes(j)
+ inp.onchange=()=>{let v=inp.valueAsNumber;if(!Number.isFinite(v)||Math.abs(v)>300||(j===2||j===3)&&v<1||j===4&&v< -5)return render();remember();a[j]=v;commit()}
+ l.append(inp);$('fields').append(l)
+ })
+ $('features').innerHTML='<hr>'
+ for(let [k,t] of Object.entries(id<35?{sentries:'Страж',blades:'Огнен капан',sliders:'Подвижна плоча',ramps:'Преход до следващата'}:id<end()?{hidden:'Реликва'}:{})){
+ let i=k==='hidden'?id-35:id,l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=L[k].includes(i)
+ c.disabled=k==='ramps'&&id===34||k==='sliders'&&([0,34].includes(id)||L.shrines.includes(id)||L.blades.includes(id)||L.sentries.includes(id))||['blades','sentries'].includes(k)&&L.sliders.includes(id)
+ c.onchange=()=>{remember();L[k]=c.checked?[...L[k],i]:L[k].filter(n=>n!==i);commit()};l.append(c,' '+t);$('features').append(l)
+ }
+ $('del').disabled=id<35
+ paint()
+}
+zone.onchange=()=>{box=[-50,-72,110,94];select(zone.value===''?1:L.route.findIndex((_,i)=>floor(i)==zone.value))}
+function paint(){
+ mapEl.setAttribute('viewBox',box.join(' '))
+ let html='<defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#30434b" stroke-width=".15"/></pattern></defs><rect x="-600" y="-600" width="1200" height="1200" fill="url(#grid)"/>'
+ L.route.slice(1).forEach(([x,s],i)=>{let a=L.route[i];html+='<line x1="'+a[0]+'" y1="'+(-a[1])+'" x2="'+x+'" y2="'+(-s)+'" stroke="#ad9370" stroke-width="'+(L.ramps.includes(i)?2:.26)+'"/>'})
+ let items=rows().map((a,i)=>i).filter(i=>zone.value===''||groupOf(i)==zone.value).sort((a,b)=>rows()[a][4]-rows()[b][4])
+ for(let i of [...items.filter(i=>i!==id),id]){
+ let [x,s,w,d,h]=rows()[i],color=i===id?'#ffd18c':i>=end()?'#bd895a':i>=35?'#65d7ad':L.shrines.includes(i)?'#ffc16b':L.sliders.includes(i)?'#63e4ee':'#84abbf'
+ html+='<g transform="translate('+x+' '+(-s)+')"><rect data-i="'+i+'" x="'+(-w/2)+'" y="'+(-d/2)+'" width="'+w+'" height="'+d+'" rx=".5" stroke="'+color+'" stroke-width="'+(i===id?.55:.18)+'" fill="'+(i===id?'#694825':i>=35?'#193b38':'#203848')+'"/><text text-anchor="middle" fill="'+color+'" font-size="1.85" font-weight="600">'+(i<35?i:i<end()?'B'+(i-35):'═')+'<tspan x="0" dy="1.9" font-size="1.45">'+signs(i)+'</tspan></text></g>'
+ }
+ mapEl.innerHTML=html
+}
+function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(mapEl.getScreenCTM().inverse())}
+mapEl.onpointerdown=e=>{
+ let i=e.target.dataset.i,q=point(e);mapEl.setPointerCapture(e.pointerId)
+ if(i!=null)select(+i)
+ drag={q,a:rows()[id].slice(),pan:i==null||[0,34].includes(id)}
+}
+mapEl.onpointermove=e=>{
+ if(!drag)return
+ let q=point(e),dx=q.x-drag.q.x,dy=q.y-drag.q.y
+ if(drag.pan){box[0]-=dx;box[1]-=dy}
+ else{
+ let step=+$('snap').value,round=x=>+(Math.round(x/step)*step).toFixed(2)
+ if(!drag.changed&&Math.hypot(dx,dy)<.15)return
+ if(!drag.changed)remember();drag.changed=true
+ let a=rows()[id];a[0]=Math.max(-300,Math.min(300,round(drag.a[0]+dx)));a[1]=Math.max(-300,Math.min(300,round(drag.a[1]-dy)))
+ }
+ paint()
+}
+mapEl.onlostpointercapture=()=>{if(drag?.changed)commit();drag=null}
+mapEl.onwheel=e=>{e.preventDefault();let q=point(e),f=e.deltaY>0?1.14:1/1.14;if(box[2]*f<12||box[2]*f>700)return;box=[q.x+(box[0]-q.x)*f,q.y+(box[1]-q.y)*f,box[2]*f,box[3]*f];paint()}
+function add(wood){
+ remember();let [x,s,w,d,y]=rows()[id],from=id<35?id:L.extraFrom[id-35]??1
+ if(wood){L.planks.push([Math.min(300,x+w/2+1),s,2,6,y]);id=rows().length-1}
+ else{L.extras.push([Math.min(300,x+w+1),s,w,d,y]);L.extraFrom.push(from);id=end()-1}
+ zone.value='';commit()
+}
+$('copy').onclick=()=>add(false);$('wood').onclick=()=>add(true)
+$('del').onclick=()=>{
+ if(id<35)return;remember()
+ if(id>=end())L.planks.splice(id-end(),1)
+ else{let j=id-35;L.extras.splice(j,1);L.extraFrom.splice(j,1);L.hidden=L.hidden.filter(i=>i!==j).map(i=>i>j?i-1:i)}
+ id=1;zone.value='';commit()
+}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L,null,2)],{type:'application/json'}));a.download='level.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function replaceLevel(o){if(!valid(o))throw Error();remember();L=o;id=1;zone.value='';commit()}
+$('file').onchange=async e=>{try{replaceLevel(JSON.parse(await e.target.files[0].text()))}catch{alert('Невалиден файл за v18')}e.target.value=''}
+$('reset').onclick=()=>replaceLevel(structuredClone(base))
+onkeydown=e=>{if(e.ctrlKey&&['z','y'].includes(e.key)){e.preventDefault();$(e.key==='z'?'undo':'redo').click()}}
+window.editor3D={
+ index:()=>id,step:()=>+$('snap').value,tool:()=>$('tool').value,
+ pick(i){id=i;zone.value='';render();$('list').querySelector('.on')?.scrollIntoView({block:'nearest'})},
+ values(a){$('fields').querySelectorAll('input').forEach((el,j)=>el.value=a[j])},
+ apply(i,a){id=i;remember();rows()[i].splice(0,5,...a);commit()},
+ key:e=>window.onkeydown(e)
+}
+fetch('level.json',{cache:'no-store'}).then(r=>r.json()).then(o=>{
+ base=o;L=structuredClone(o);try{let draft=JSON.parse(localStorage.getItem(key));if(draft&&valid(draft)){L=draft;$('status').textContent='✓ Чернова'}}catch{}
+ window.currentLevel=L;mode(1);render()
+}).catch(e=>{console.error(e);$('status').textContent='Стартирай през HTTP'})
+</script></html>
