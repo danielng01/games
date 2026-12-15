@@ -27,7 +27,7 @@ function realisticDetails({T,scene,stages,sliders,wallMat,darkMat}){
    }
   }
  }
- const geo=[new T.BoxGeometry(),new T.BoxGeometry(),new T.DodecahedronGeometry(1)];
+ const geo=[highPolyBlock(T,6,.10,.018),highPolyBlock(T,4,.08,.008),new T.IcosahedronGeometry(1,2)];
  const mats=[wallMat,darkMat,new T.MeshStandardMaterial({color:0x817361,roughness:.96})];
  groups.forEach((list,i)=>{if(!list.length)return;const mesh=new T.InstancedMesh(geo[i],mats[i],list.length);list.forEach((m,j)=>mesh.setMatrixAt(j,m));mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)});
 }
