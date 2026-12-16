@@ -1,0 +1,56 @@
+# Install Bulgarian Windows speech packages
+Get-WindowsCapability -Online |
+Where-Object {
+    $_.Name -match "Language\.(Speech|TextToSpeech).*bg-BG" -and
+    $_.State -eq "NotPresent"
+} | ForEach-Object {
+    Add-WindowsCapability -Online -Name $_.Name
+}
+
+# Install Python if missing
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+    winget install -e --id Python.Python.3.12
+}
+
+# Install online TTS libraries
+python -m pip install --upgrade edge-tts
+python -m pip install google-cloud-texttospeech
+python -m pip install elevenlabs
+
+# List Bulgarian Microsoft online voices
+python -m edge_tts --list-voices |
+Select-String "bg-BG"
+
+# Open Daria installer page
+Start-Process "https://interacta.bg/daria/"
+
+$source = "HKLM:\SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens"
+$targets = @(
+    "HKLM:\SOFTWARE\Microsoft\Speech\Voices\Tokens",
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens"
+)
+
+Get-ChildItem $source | Where-Object {
+    $_.PSChildName -match "Daria"
+} | ForEach-Object {
+    $voice = $_
+    foreach ($target in $targets) {
+        Copy-Item -Path $voice.PSPath `
+            -Destination "$target\$($voice.PSChildName)" `
+            -Recurse -Force
+    }
+}
+
+$voices = Get-ChildItem "HKLM:\SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens"
+
+$voices | Where-Object {
+    $_.PSChildName -match "BG-BG|Daria"
+} | ForEach-Object {
+    $name = $_.PSChildName
+
+    reg copy "HKLM\SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens\$name" "HKLM\SOFTWARE\Microsoft\Speech\Voices\Tokens\$name" /s /f
+
+    reg copy "HKLM\SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens\$name" "HKLM\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\$name" /s /f
+}
+
+winget install eSpeak-NG.eSpeak-NG
